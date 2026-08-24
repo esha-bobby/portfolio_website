@@ -36,7 +36,7 @@ export const skillCategories: SkillCategory[] = [
     id: 'frontend',
     name: 'Frontend',
     icon: '🎨',
-    skills: ['React.js', 'HTML/CSS', 'Shopify', 'Liquid'],
+    skills: ['HTML/CSS', 'Shopify'],
   },
   {
     id: 'tools',
