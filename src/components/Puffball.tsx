@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+
 import { motion, useSpring, useMotionValue } from 'framer-motion';
+
 import type { SectionId } from '../hooks/useActiveSection';
 
 interface PuffballProps {
@@ -14,6 +16,7 @@ function generateTufts() {
     const angle = (i / 10) * Math.PI * 2;
     const r = 18;
     const baseR = 5 + (i % 3) * 1.5;
+
     return {
       angle,
       cx: 24 + Math.cos(angle) * r,
@@ -28,9 +31,18 @@ function generateTufts() {
   });
 }
 
-export function Puffball({ activeSection, scrollDirection, scrollVelocity }: PuffballProps) {
-  const x = useMotionValue(typeof window !== 'undefined' ? window.innerWidth - 80 : 800);
-  const y = useMotionValue(typeof window !== 'undefined' ? window.innerHeight / 2 : 400);
+export function Puffball({
+  activeSection,
+  scrollDirection,
+  scrollVelocity,
+}: PuffballProps) {
+  const x = useMotionValue(
+    typeof window !== 'undefined' ? window.innerWidth - 80 : 800
+  );
+
+  const y = useMotionValue(
+    typeof window !== 'undefined' ? window.innerHeight / 2 : 400
+  );
 
   const springX = useSpring(x, { stiffness: 50, damping: 20 });
   const springY = useSpring(y, { stiffness: 50, damping: 20 });
@@ -38,8 +50,14 @@ export function Puffball({ activeSection, scrollDirection, scrollVelocity }: Puf
   const [eyeOffset, setEyeOffset] = useState({ x: 0, y: 0 });
   const [squish, setSquish] = useState({ scaleX: 1, scaleY: 1 });
   const [blinking, setBlinking] = useState(false);
-  const wanderRef = useRef<ReturnType<typeof setInterval>>();
-  const targetRef = useRef({ x: typeof window !== 'undefined' ? window.innerWidth - 80 : 800, y: typeof window !== 'undefined' ? window.innerHeight / 2 : 400 });
+
+  // FIX: initialize the ref with null
+  const wanderRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const targetRef = useRef({
+    x: typeof window !== 'undefined' ? window.innerWidth - 80 : 800,
+    y: typeof window !== 'undefined' ? window.innerHeight / 2 : 400,
+  });
 
   // Memoize tuft data so it's stable across renders
   const tufts = useMemo(() => generateTufts(), []);
@@ -50,6 +68,7 @@ export function Puffball({ activeSection, scrollDirection, scrollVelocity }: Puf
       setBlinking(true);
       setTimeout(() => setBlinking(false), 150);
     }, 3000 + Math.random() * 4000);
+
     return () => clearInterval(blinkInterval);
   }, []);
 
@@ -60,6 +79,7 @@ export function Puffball({ activeSection, scrollDirection, scrollVelocity }: Puf
       const dy = e.clientY - targetRef.current.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
       const maxOffset = 3;
+
       if (dist > 0) {
         setEyeOffset({
           x: (dx / dist) * Math.min(maxOffset, dist / 50),
@@ -67,7 +87,9 @@ export function Puffball({ activeSection, scrollDirection, scrollVelocity }: Puf
         });
       }
     };
+
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
+
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, []);
 
@@ -77,13 +99,40 @@ export function Puffball({ activeSection, scrollDirection, scrollVelocity }: Puf
     const vh = window.innerHeight;
     const margin = 60;
 
-    const behaviors: Record<SectionId, { baseX: number; baseY: number; wanderRange: number }> = {
-      hero: { baseX: vw - margin - 20, baseY: vh * 0.6, wanderRange: 40 },
-      about: { baseX: vw - margin, baseY: vh * 0.45, wanderRange: 30 },
-      projects: { baseX: margin + 10, baseY: vh * 0.5, wanderRange: 25 },
-      experience: { baseX: vw - margin, baseY: vh * 0.5, wanderRange: 30 },
-      skills: { baseX: vw / 2, baseY: vh * 0.85, wanderRange: 60 },
-      contact: { baseX: vw - margin - 20, baseY: vh * 0.55, wanderRange: 35 },
+    const behaviors: Record<
+      SectionId,
+      { baseX: number; baseY: number; wanderRange: number }
+    > = {
+      hero: {
+        baseX: vw - margin - 20,
+        baseY: vh * 0.6,
+        wanderRange: 40,
+      },
+      about: {
+        baseX: vw - margin,
+        baseY: vh * 0.45,
+        wanderRange: 30,
+      },
+      projects: {
+        baseX: margin + 10,
+        baseY: vh * 0.5,
+        wanderRange: 25,
+      },
+      experience: {
+        baseX: vw - margin,
+        baseY: vh * 0.5,
+        wanderRange: 30,
+      },
+      skills: {
+        baseX: vw / 2,
+        baseY: vh * 0.85,
+        wanderRange: 60,
+      },
+      contact: {
+        baseX: vw - margin - 20,
+        baseY: vh * 0.55,
+        wanderRange: 35,
+      },
     };
 
     return behaviors[activeSection] || behaviors.hero;
@@ -91,46 +140,86 @@ export function Puffball({ activeSection, scrollDirection, scrollVelocity }: Puf
 
   useEffect(() => {
     const behavior = getSectionBehavior();
-    targetRef.current = { x: behavior.baseX, y: behavior.baseY };
+
+    targetRef.current = {
+      x: behavior.baseX,
+      y: behavior.baseY,
+    };
+
     x.set(behavior.baseX);
     y.set(behavior.baseY);
 
-    if (wanderRef.current) clearInterval(wanderRef.current);
+    if (wanderRef.current) {
+      clearInterval(wanderRef.current);
+    }
+
     wanderRef.current = setInterval(() => {
       const b = getSectionBehavior();
+
       const offsetX = (Math.random() - 0.5) * b.wanderRange * 2;
       const offsetY = (Math.random() - 0.5) * b.wanderRange * 2;
-      const newX = Math.max(30, Math.min(window.innerWidth - 30, b.baseX + offsetX));
-      const newY = Math.max(30, Math.min(window.innerHeight - 30, b.baseY + offsetY));
-      targetRef.current = { x: newX, y: newY };
+
+      const newX = Math.max(
+        30,
+        Math.min(window.innerWidth - 30, b.baseX + offsetX)
+      );
+
+      const newY = Math.max(
+        30,
+        Math.min(window.innerHeight - 30, b.baseY + offsetY)
+      );
+
+      targetRef.current = {
+        x: newX,
+        y: newY,
+      };
+
       x.set(newX);
       y.set(newY);
     }, 2500 + Math.random() * 2000);
 
     return () => {
-      if (wanderRef.current) clearInterval(wanderRef.current);
+      if (wanderRef.current) {
+        clearInterval(wanderRef.current);
+      }
     };
   }, [activeSection, getSectionBehavior, x, y]);
 
   // Scroll-based squish
   useEffect(() => {
     const clampedVelocity = Math.min(scrollVelocity / 1000, 1);
+
     if (scrollDirection === 'down') {
-      setSquish({ scaleX: 1 + clampedVelocity * 0.15, scaleY: 1 - clampedVelocity * 0.1 });
+      setSquish({
+        scaleX: 1 + clampedVelocity * 0.15,
+        scaleY: 1 - clampedVelocity * 0.1,
+      });
     } else {
-      setSquish({ scaleX: 1 - clampedVelocity * 0.08, scaleY: 1 + clampedVelocity * 0.12 });
+      setSquish({
+        scaleX: 1 - clampedVelocity * 0.08,
+        scaleY: 1 + clampedVelocity * 0.12,
+      });
     }
-    const timeout = setTimeout(() => setSquish({ scaleX: 1, scaleY: 1 }), 200);
+
+    const timeout = setTimeout(
+      () => setSquish({ scaleX: 1, scaleY: 1 }),
+      200
+    );
+
     return () => clearTimeout(timeout);
   }, [scrollDirection, scrollVelocity]);
 
   // Determine mood based on section
   const mood = useMemo(() => {
     switch (activeSection) {
-      case 'hero': return 'happy';
-      case 'projects': return 'curious';
-      case 'contact': return 'excited';
-      default: return 'neutral';
+      case 'hero':
+        return 'happy';
+      case 'projects':
+        return 'curious';
+      case 'contact':
+        return 'excited';
+      default:
+        return 'neutral';
     }
   }, [activeSection]);
 
@@ -187,13 +276,40 @@ export function Puffball({ activeSection, scrollDirection, scrollVelocity }: Puf
         <g transform={`translate(${eyeOffset.x}, ${eyeOffset.y})`}>
           {blinking ? (
             <>
-              <line x1="18" y1="22" x2="22" y2="22" stroke="#2a1a0a" strokeWidth="1.5" strokeLinecap="round" />
-              <line x1="26" y1="22" x2="30" y2="22" stroke="#2a1a0a" strokeWidth="1.5" strokeLinecap="round" />
+              <line
+                x1="18"
+                y1="22"
+                x2="22"
+                y2="22"
+                stroke="#2a1a0a"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+              <line
+                x1="26"
+                y1="22"
+                x2="30"
+                y2="22"
+                stroke="#2a1a0a"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
             </>
           ) : (
             <>
-              <circle cx="20" cy="22" r={mood === 'curious' ? 2.5 : 2} fill="#2a1a0a" />
-              <circle cx="28" cy="22" r={mood === 'curious' ? 2.5 : 2} fill="#2a1a0a" />
+              <circle
+                cx="20"
+                cy="22"
+                r={mood === 'curious' ? 2.5 : 2}
+                fill="#2a1a0a"
+              />
+              <circle
+                cx="28"
+                cy="22"
+                r={mood === 'curious' ? 2.5 : 2}
+                fill="#2a1a0a"
+              />
+
               {/* Eye shine */}
               <circle cx="21" cy="21" r="0.8" fill="white" />
               <circle cx="29" cy="21" r="0.8" fill="white" />
@@ -217,8 +333,20 @@ export function Puffball({ activeSection, scrollDirection, scrollVelocity }: Puf
         )}
 
         {/* Blush marks */}
-        <circle cx="17" cy="26" r="2.5" fill="#ff6b35" opacity="0.2" />
-        <circle cx="31" cy="26" r="2.5" fill="#ff6b35" opacity="0.2" />
+        <circle
+          cx="17"
+          cy="26"
+          r="2.5"
+          fill="#ff6b35"
+          opacity="0.2"
+        />
+        <circle
+          cx="31"
+          cy="26"
+          r="2.5"
+          fill="#ff6b35"
+          opacity="0.2"
+        />
       </motion.svg>
 
       {/* Shadow */}
